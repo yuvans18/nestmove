@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NestMove — Relocation & Home Installation Service</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:#0A1628;--navy-mid:#0D1F3C;--navy-light:#1E3A5F;
+    --gold:#F5A623;--gold-light:#FFD166;--cream:#FAF7F2;
+    --white:#FFFFFF;--gray:#8899AA;--success:#22c55e;--error:#ef4444;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--navy);overflow-x:hidden}
+
+  /* TOAST */
+  #toast-container{position:fixed;bottom:28px;right:28px;z-index:9999;display:flex;flex-direction:column;gap:10px}
+  .toast{display:flex;align-items:center;gap:12px;padding:14px 20px;border-radius:10px;font-size:14px;font-weight:500;
+    min-width:280px;max-width:360px;box-shadow:0 8px 32px rgba(0,0,0,0.2);animation:slideIn .3s ease both;color:#fff}
+  .toast.success{background:linear-gradient(135deg,#16a34a,#22c55e)}
+  .toast.error{background:linear-gradient(135deg,#b91c1c,#ef4444)}
+  .toast.info{background:linear-gradient(135deg,var(--navy-light),var(--navy))}
+  .toast.fadeOut{animation:slideOut .3s ease forwards}
+  @keyframes slideIn{from{opacity:0;transform:translateX(100%)}to{opacity:1;transform:translateX(0)}}
+  @keyframes slideOut{to{opacity:0;transform:translateX(120%)}}
+
+  /* LOADING OVERLAY */
+  .btn-loading{position:relative;pointer-events:none;opacity:0.8}
+  .btn-loading::after{content:'';position:absolute;width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);
+    border-top-color:#fff;border-radius:50%;right:16px;top:50%;transform:translateY(-50%);animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:translateY(-50%) rotate(360deg)}}
+
+  /* MODAL */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:8888;display:flex;align-items:center;
+    justify-content:center;padding:20px;backdrop-filter:blur(4px);animation:fadeIn .2s ease}
+  .modal{background:#fff;border-radius:20px;padding:40px;max-width:480px;width:100%;
+    box-shadow:0 24px 80px rgba(0,0,0,0.25);animation:scaleIn .25s ease}
+  .modal-title{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--navy);margin-bottom:20px}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+
+  /* NAVBAR */
+  nav{position:fixed;top:0;left:0;right:0;z-index:999;display:flex;align-items:center;justify-content:space-between;
+    padding:0 5%;height:72px;background:rgba(10,22,40,0.97);backdrop-filter:blur(12px);
+    border-bottom:1px solid rgba(245,166,35,0.15)}
+  .logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+  .logo-icon{width:36px;height:36px}
+  .logo-text{font-family:'Playfair Display',serif;font-size:22px;font-weight:900;color:#fff;letter-spacing:-0.5px}
+  .logo-text span{color:var(--gold)}
+  .nav-links{display:flex;align-items:center;gap:32px;list-style:none}
+  .nav-links a{text-decoration:none;color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;transition:color .25s}
+  .nav-links a:hover{color:var(--gold)}
+  .nav-cta{background:var(--gold);color:var(--navy)!important;padding:10px 22px;border-radius:6px;font-weight:700!important;transition:all .25s!important}
+  .nav-cta:hover{background:var(--gold-light)!important;transform:translateY(-1px)}
+
+  /* HERO */
+  #hero{min-height:100vh;background:var(--navy);position:relative;display:flex;align-items:center;overflow:hidden}
+  .hero-bg-pattern{position:absolute;inset:0;opacity:.04;
+    background-image:repeating-linear-gradient(0deg,transparent,transparent 60px,rgba(245,166,35,1) 60px,rgba(245,166,35,1) 61px),
+    repeating-linear-gradient(90deg,transparent,transparent 60px,rgba(245,166,35,1) 60px,rgba(245,166,35,1) 61px)}
+  .hero-glow{position:absolute;top:-20%;right:-10%;width:700px;height:700px;
+    background:radial-gradient(circle,rgba(245,166,35,0.12) 0%,transparent 65%);pointer-events:none}
+  .hero-content{position:relative;z-index:2;padding:80px 5% 60px;max-width:1200px;margin:0 auto;width:100%;
+    display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+  .hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(245,166,35,0.12);
+    border:1px solid rgba(245,166,35,0.3);border-radius:100px;padding:6px 16px;margin-bottom:28px;animation:fadeUp .8s ease both}
+  .hero-badge span{font-size:12px;color:var(--gold);font-weight:600;letter-spacing:1.5px;text-transform:uppercase}
+  .hero-badge-dot{width:7px;height:7px;background:var(--gold);border-radius:50%;animation:pulse 2s infinite}
+  .hero-title{font-family:'Playfair Display',serif;font-size:clamp(42px,5.5vw,70px);font-weight:900;color:#fff;
+    line-height:1.08;margin-bottom:28px;animation:fadeUp .8s .15s ease both}
+  .hero-title em{font-style:italic;color:var(--gold)}
+  .hero-desc{font-size:17px;color:rgba(255,255,255,0.62);line-height:1.75;max-width:480px;margin-bottom:44px;
+    animation:fadeUp .8s .3s ease both;font-weight:300}
+  .hero-actions{display:flex;gap:16px;flex-wrap:wrap;animation:fadeUp .8s .45s ease both}
+  .btn-primary{display:inline-flex;align-items:center;gap:10px;background:var(--gold);color:var(--navy);
+    padding:16px 32px;border-radius:8px;font-weight:700;font-size:15px;text-decoration:none;transition:all .25s;
+    box-shadow:0 4px 20px rgba(245,166,35,0.35);border:none;cursor:pointer;font-family:'DM Sans',sans-serif}
+  .btn-primary:hover{background:var(--gold-light);transform:translateY(-2px);box-shadow:0 8px 30px rgba(245,166,35,.45)}
+  .btn-secondary{display:inline-flex;align-items:center;gap:10px;background:transparent;color:#fff;
+    padding:16px 32px;border-radius:8px;font-weight:600;font-size:15px;text-decoration:none;
+    border:1.5px solid rgba(255,255,255,.25);transition:all .25s}
+  .btn-secondary:hover{border-color:var(--gold);color:var(--gold)}
+  .hero-stats{display:flex;gap:40px;margin-top:60px;padding-top:40px;border-top:1px solid rgba(255,255,255,.1);animation:fadeUp .8s .6s ease both}
+  .stat-num{font-family:'Playfair Display',serif;font-size:36px;font-weight:900;color:var(--gold);display:block;line-height:1}
+  .stat-label{font-size:12px;color:rgba(255,255,255,.45);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-top:6px}
+  .hero-card-main{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:20px;
+    padding:36px;backdrop-filter:blur(10px);position:relative;overflow:hidden}
+  .hero-card-main::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gold),transparent)}
+  .hc-label{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:20px}
+  .hc-title{font-family:'Playfair Display',serif;font-size:20px;color:#fff;font-weight:700;margin-bottom:24px}
+  .process-steps{display:flex;flex-direction:column;gap:14px}
+  .process-step{display:flex;align-items:center;gap:14px;padding:13px 16px;background:rgba(255,255,255,.05);
+    border-radius:10px;border:1px solid rgba(255,255,255,.06);transition:all .3s;cursor:default}
+  .process-step:hover{background:rgba(245,166,35,.08);border-color:rgba(245,166,35,.2);transform:translateX(4px)}
+  .ps-num{width:30px;height:30px;background:rgba(245,166,35,.15);border:1px solid rgba(245,166,35,.3);border-radius:7px;
+    display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:15px;color:var(--gold);flex-shrink:0}
+  .ps-text{font-size:13px;color:rgba(255,255,255,.8);font-weight:500}
+  .ps-icon{margin-left:auto;font-size:18px;flex-shrink:0}
+  .hero-card-float{position:absolute;bottom:-24px;right:-24px;background:var(--gold);border-radius:16px;
+    padding:20px 24px;box-shadow:0 20px 50px rgba(245,166,35,.4)}
+  .hcf-big{font-family:'Bebas Neue',sans-serif;font-size:42px;color:var(--navy);line-height:1;display:block}
+  .hcf-small{font-size:11px;color:rgba(10,22,40,.7);font-weight:600;letter-spacing:1px;text-transform:uppercase;display:block;margin-top:4px}
+
+  /* SECTIONS */
+  section{padding:100px 5%}
+  .section-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:14px;display:block}
+  .section-title{font-family:'Playfair Display',serif;font-size:clamp(30px,4vw,50px);font-weight:900;line-height:1.1;color:var(--navy);margin-bottom:18px}
+  .section-desc{font-size:16px;color:#556677;line-height:1.75;max-width:540px;font-weight:300}
+  .section-header{max-width:1200px;margin:0 auto 60px}
+  .max-w{max-width:1200px;margin:0 auto}
+
+  /* SERVICES */
+  #services{background:var(--cream)}
+  .services-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1200px;margin:0 auto}
+  .service-card{background:#fff;border-radius:18px;padding:36px 32px;border:1px solid rgba(10,22,40,.08);
+    transition:all .35s cubic-bezier(.34,1.56,.64,1);position:relative;overflow:hidden}
+  .service-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--gold),var(--gold-light));transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+  .service-card:hover{transform:translateY(-8px);box-shadow:0 24px 60px rgba(10,22,40,.12);border-color:rgba(245,166,35,.2)}
+  .service-card:hover::after{transform:scaleX(1)}
+  .sc-icon{width:56px;height:56px;background:rgba(10,22,40,.05);border-radius:14px;display:flex;align-items:center;
+    justify-content:center;font-size:26px;margin-bottom:22px;transition:all .3s}
+  .service-card:hover .sc-icon{background:rgba(245,166,35,.12)}
+  .sc-title{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--navy);margin-bottom:12px}
+  .sc-desc{font-size:14px;color:#667788;line-height:1.7;margin-bottom:22px;font-weight:300}
+  .sc-features{list-style:none;display:flex;flex-direction:column;gap:8px}
+  .sc-features li{display:flex;align-items:center;gap:10px;font-size:13px;color:#556677}
+  .sc-features li::before{content:'✓';color:var(--gold);font-weight:700;font-size:12px;flex-shrink:0}
+
+  /* HOW IT WORKS */
+  #how-it-works{background:var(--navy);position:relative;overflow:hidden}
+  .hiw-bg{position:absolute;inset:0;opacity:.03;
+    background-image:radial-gradient(circle at 2px 2px,rgba(245,166,35,1) 1px,transparent 0);background-size:40px 40px}
+  .steps-container{display:grid;grid-template-columns:repeat(4,1fr);gap:0;max-width:1200px;margin:0 auto;position:relative}
+  .steps-container::before{content:'';position:absolute;top:40px;left:12.5%;right:12.5%;height:2px;
+    background:linear-gradient(90deg,var(--gold),rgba(245,166,35,.2));z-index:0}
+  .step-item{padding:0 20px;text-align:center;position:relative;z-index:1}
+  .step-num{width:80px;height:80px;border-radius:50%;background:var(--navy-mid);border:2px solid var(--gold);
+    display:flex;align-items:center;justify-content:center;margin:0 auto 28px;font-size:24px;transition:all .3s}
+  .step-item:hover .step-num{background:var(--gold);transform:scale(1.1)}
+  .step-title{font-family:'Playfair Display',serif;font-size:18px;color:#fff;font-weight:700;margin-bottom:12px}
+  .step-desc{font-size:13px;color:rgba(255,255,255,.5);line-height:1.7;font-weight:300}
+
+  /* ABOUT */
+  #about{background:#fff}
+  .about-grid{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center;max-width:1200px;margin:0 auto}
+  .about-img-box{background:linear-gradient(135deg,var(--navy) 0%,var(--navy-mid) 100%);border-radius:24px;
+    height:460px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .about-img-box::before{content:'';position:absolute;inset:0;
+    background-image:repeating-linear-gradient(45deg,transparent,transparent 30px,rgba(245,166,35,.04) 30px,rgba(245,166,35,.04) 31px)}
+  .about-house-svg{font-size:120px;opacity:.4}
+  .about-badge{position:absolute;bottom:-20px;right:-20px;background:var(--gold);border-radius:16px;
+    padding:20px 28px;box-shadow:0 16px 40px rgba(245,166,35,.4)}
+  .ab-num{font-family:'Bebas Neue',sans-serif;font-size:44px;color:var(--navy);display:block;line-height:1}
+  .ab-text{font-size:11px;color:rgba(10,22,40,.65);font-weight:600;letter-spacing:1px;text-transform:uppercase;display:block;margin-top:4px}
+  .about-checklist{list-style:none;display:flex;flex-direction:column;gap:16px;margin:32px 0}
+  .about-checklist li{display:flex;align-items:flex-start;gap:14px;font-size:15px;color:#445566;line-height:1.6}
+  .check-icon{width:22px;height:22px;background:rgba(245,166,35,.12);border-radius:6px;display:flex;align-items:center;
+    justify-content:center;font-size:12px;flex-shrink:0;margin-top:2px;color:var(--gold);font-weight:700}
+
+  /* TESTIMONIALS */
+  #testimonials{background:var(--cream)}
+  .testimonials-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1200px;margin:0 auto}
+  .testi-card{background:#fff;border-radius:18px;padding:32px;border:1px solid rgba(10,22,40,.06);
+    position:relative;transition:all .3s}
+  .testi-card:hover{transform:translateY(-4px);box-shadow:0 16px 40px rgba(10,22,40,.08)}
+  .testi-quote{font-size:48px;color:var(--gold);line-height:1;margin-bottom:12px;font-family:Georgia,serif;opacity:.5}
+  .testi-text{font-size:15px;color:#445566;line-height:1.75;margin-bottom:22px;font-style:italic;font-weight:300}
+  .testi-author{display:flex;align-items:center;gap:12px}
+  .testi-avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:18px;flex-shrink:0}
+  .testi-name{font-size:14px;font-weight:700;color:var(--navy);display:block}
+  .testi-role{font-size:12px;color:var(--gray);display:block;margin-top:2px}
+  .testi-stars{position:absolute;top:28px;right:28px;color:var(--gold);font-size:13px;letter-spacing:1px}
+  .testi-loading{grid-column:1/-1;text-align:center;padding:40px;color:var(--gray)}
+
+  /* PRICING */
+  #pricing{background:var(--navy);position:relative;overflow:hidden}
+  .pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1100px;margin:0 auto;position:relative;z-index:1}
+  .price-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:40px 32px;transition:all .3s;position:relative;overflow:hidden}
+  .price-card.featured{background:var(--gold);border-color:var(--gold);transform:scale(1.04);box-shadow:0 24px 60px rgba(245,166,35,.35)}
+  .price-card:not(.featured):hover{background:rgba(255,255,255,.07);transform:translateY(-4px)}
+  .plan-name{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:16px}
+  .price-card.featured .plan-name{color:var(--navy)}
+  .plan-price{font-family:'Playfair Display',serif;font-size:48px;font-weight:900;color:#fff;line-height:1;margin-bottom:6px}
+  .price-card.featured .plan-price{color:var(--navy)}
+  .plan-period{font-size:13px;color:rgba(255,255,255,.45);margin-bottom:28px;display:block}
+  .price-card.featured .plan-period{color:rgba(10,22,40,.6)}
+  .plan-divider{height:1px;background:rgba(255,255,255,.1);margin-bottom:28px}
+  .price-card.featured .plan-divider{background:rgba(10,22,40,.15)}
+  .plan-features{list-style:none;display:flex;flex-direction:column;gap:12px;margin-bottom:32px}
+  .plan-features li{display:flex;align-items:center;gap:10px;font-size:14px;color:rgba(255,255,255,.75)}
+  .price-card.featured .plan-features li{color:var(--navy)}
+  .plan-features li::before{content:'✓';color:var(--gold);font-weight:800;font-size:12px}
+  .price-card.featured .plan-features li::before{color:var(--navy)}
+  .plan-btn{display:block;text-align:center;padding:14px;border-radius:8px;font-weight:700;font-size:14px;
+    text-decoration:none;transition:all .25s;border:1.5px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;
+    background:transparent;font-family:'DM Sans',sans-serif;width:100%}
+  .plan-btn:hover{border-color:var(--gold);color:var(--gold)}
+  .price-card.featured .plan-btn{background:var(--navy);border-color:var(--navy);color:#fff}
+  .price-card.featured .plan-btn:hover{background:var(--navy-light)}
+  .plan-badge{position:absolute;top:-1px;right:28px;background:var(--navy);color:var(--gold);font-size:10px;
+    font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:6px 14px;border-radius:0 0 10px 10px}
+
+  /* CONTACT */
+  #contact{background:var(--cream)}
+  .contact-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:80px;max-width:1200px;margin:0 auto;align-items:start}
+  .contact-item{display:flex;align-items:flex-start;gap:16px;margin-bottom:28px}
+  .ci-icon{width:48px;height:48px;background:var(--navy);border-radius:12px;display:flex;align-items:center;
+    justify-content:center;font-size:20px;flex-shrink:0}
+  .ci-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:700;display:block;margin-bottom:4px}
+  .ci-value{font-size:15px;color:var(--navy);font-weight:500}
+  .contact-form{background:#fff;border-radius:20px;padding:44px 40px;border:1px solid rgba(10,22,40,.08);
+    box-shadow:0 8px 40px rgba(10,22,40,.06)}
+  .form-title{font-family:'Playfair Display',serif;font-size:24px;color:var(--navy);font-weight:700;margin-bottom:28px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .form-group{margin-bottom:18px}
+  .form-group label{display:block;font-size:12px;font-weight:600;color:var(--navy);letter-spacing:.5px;margin-bottom:8px;text-transform:uppercase}
+  .form-group input,.form-group select,.form-group textarea{width:100%;padding:13px 16px;
+    border:1.5px solid rgba(10,22,40,.12);border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;
+    color:var(--navy);background:var(--cream);transition:border-color .25s;outline:none}
+  .form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--gold);background:#fff}
+  .form-group textarea{resize:vertical;min-height:100px}
+  .form-submit{width:100%;padding:16px;background:var(--navy);color:#fff;border:none;border-radius:8px;
+    font-size:15px;font-weight:700;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .25s;
+    letter-spacing:.5px;position:relative}
+  .form-submit:hover{background:var(--navy-light);transform:translateY(-2px);box-shadow:0 8px 24px rgba(10,22,40,.25)}
+
+  /* NEWSLETTER STRIP */
+  #newsletter{background:var(--gold);padding:50px 5%}
+  .newsletter-inner{max-width:700px;margin:0 auto;text-align:center}
+  .newsletter-inner h3{font-family:'Playfair Display',serif;font-size:28px;font-weight:900;color:var(--navy);margin-bottom:10px}
+  .newsletter-inner p{color:rgba(10,22,40,.7);margin-bottom:28px;font-size:15px}
+  .newsletter-form{display:flex;gap:12px;max-width:440px;margin:0 auto}
+  .newsletter-form input{flex:1;padding:13px 18px;border:none;border-radius:8px;font-size:14px;
+    font-family:'DM Sans',sans-serif;outline:none;background:#fff;color:var(--navy)}
+  .newsletter-form button{padding:13px 26px;background:var(--navy);color:#fff;border:none;border-radius:8px;
+    font-weight:700;font-size:14px;cursor:pointer;transition:all .25s;font-family:'DM Sans',sans-serif;white-space:nowrap}
+  .newsletter-form button:hover{background:var(--navy-light)}
+
+  /* FOOTER */
+  footer{background:var(--navy);padding:60px 5% 30px;border-top:1px solid rgba(245,166,35,.15)}
+  .footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:48px;max-width:1200px;margin:0 auto 48px}
+  .footer-desc{font-size:13px;color:rgba(255,255,255,.4);line-height:1.75;max-width:260px;font-weight:300;margin-top:14px}
+  .footer-col h4{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:18px}
+  .footer-links{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .footer-links a{text-decoration:none;font-size:14px;color:rgba(255,255,255,.5);transition:color .2s;font-weight:300}
+  .footer-links a:hover{color:var(--gold)}
+  .footer-bottom{display:flex;align-items:center;justify-content:space-between;max-width:1200px;margin:0 auto;
+    padding-top:24px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;color:rgba(255,255,255,.3)}
+  .social-links{display:flex;gap:10px}
+  .social-link{width:34px;height:34px;border-radius:8px;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;
+    font-size:14px;text-decoration:none;transition:all .25s;cursor:pointer;color:rgba(255,255,255,.6)}
+  .social-link:hover{background:rgba(245,166,35,.15);border-color:var(--gold);color:var(--gold)}
+
+  /* STATUS BADGE */
+  .api-status{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:rgba(255,255,255,.4);
+    background:rgba(255,255,255,.05);padding:4px 12px;border-radius:100px;border:1px solid rgba(255,255,255,.1)}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite}
+  .status-dot.offline{background:#ef4444;animation:none}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
+
+  /* RESPONSIVE */
+  @media(max-width:1024px){
+    .hero-content{grid-template-columns:1fr;padding-top:100px}
+    .hero-visual{display:none}
+    .services-grid{grid-template-columns:1fr 1fr}
+    .steps-container{grid-template-columns:1fr 1fr}
+    .steps-container::before{display:none}
+    .about-grid{grid-template-columns:1fr}
+    .about-visual{display:none}
+    .testimonials-grid{grid-template-columns:1fr 1fr}
+    .pricing-grid{grid-template-columns:1fr}
+    .price-card.featured{transform:none}
+    .contact-grid{grid-template-columns:1fr;gap:40px}
+    .footer-grid{grid-template-columns:1fr 1fr}
+  }
+  @media(max-width:768px){
+    .nav-links{display:none}
+    section{padding:70px 5%}
+    .services-grid,.testimonials-grid{grid-template-columns:1fr}
+    .steps-container{grid-template-columns:1fr}
+    .form-row,.newsletter-form{grid-template-columns:1fr;flex-direction:column}
+    .footer-grid{grid-template-columns:1fr}
+    .footer-bottom{flex-direction:column;gap:16px;text-align:center}
+    .hero-stats{gap:24px;flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<!-- NAVBAR -->
+<nav>
+  <a href="#hero" class="logo">
+    <svg class="logo-icon" viewBox="0 0 36 36" fill="none">
+      <polygon points="18,3 33,16 29,16 29,32 21,32 21,22 15,22 15,32 7,32 7,16 3,16" fill="none" stroke="#F5A623" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="8" y1="9" x2="2" y2="9" stroke="#F5A623" stroke-width="2" stroke-linecap="round"/>
+      <polyline points="5,6 2,9 5,12" fill="none" stroke="#F5A623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="28" y1="9" x2="34" y2="9" stroke="#F5A623" stroke-width="2" stroke-linecap="round"/>
+      <polyline points="31,6 34,9 31,12" fill="none" stroke="#F5A623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="logo-text">Nest<span>Move</span></span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#services">Services</a></li>
+    <li><a href="#how-it-works">How It Works</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#testimonials">Reviews</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#contact" class="nav-cta">Get a Quote</a></li>
+  </ul>
+  <div class="api-status" id="apiStatus">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Backend</span>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-bg-pattern"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-content">
+    <div>
+      <div class="hero-badge"><div class="hero-badge-dot"></div><span>Trusted Relocation Experts</span></div>
+      <h1 class="hero-title">We Move You.<br>We <em>Set Up</em><br>Your Home.</h1>
+      <p class="hero-desc">Full-service relocation and home installation — from packing your old place to having your new home completely set up, functional, and ready to live in.</p>
+      <div class="hero-actions">
+        <a href="#contact" class="btn-primary">📦 Get Free Quote</a>
+        <a href="#how-it-works" class="btn-secondary">▶ How It Works</a>
+      </div>
+      <div class="hero-stats">
+        <div><span class="stat-num">2,400+</span><span class="stat-label">Homes Moved</span></div>
+        <div><span class="stat-num">98%</span><span class="stat-label">Satisfaction</span></div>
+        <div><span class="stat-num">8 Yrs</span><span class="stat-label">Experience</span></div>
+      </div>
+    </div>
+    <div class="hero-visual" style="position:relative">
+      <div class="hero-card-main">
+        <div class="hc-label">Your Moving Journey</div>
+        <div class="hc-title">Old Home → New Home, Fully Setup</div>
+        <div class="process-steps">
+          <div class="process-step"><div class="ps-num">1</div><span class="ps-text">Book your move date & get a quote</span><span class="ps-icon">📅</span></div>
+          <div class="process-step"><div class="ps-num">2</div><span class="ps-text">We pack & transport everything safely</span><span class="ps-icon">🚛</span></div>
+          <div class="process-step"><div class="ps-num">3</div><span class="ps-text">Full installation & home setup done</span><span class="ps-icon">🔧</span></div>
+          <div class="process-step"><div class="ps-num">4</div><span class="ps-text">Walk in ready — your home, perfectly set</span><span class="ps-icon">🏠</span></div>
+        </div>
+      </div>
+      <div class="hero-card-float"><span class="hcf-big">24h</span><span class="hcf-small">Setup Complete</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services">
+  <div class="section-header">
+    <span class="section-label">What We Offer</span>
+    <h2 class="section-title">Everything You Need<br>Under One Roof</h2>
+    <p class="section-desc">We handle every aspect of your relocation — so you don't have to worry about a single thing.</p>
+  </div>
+  <div class="services-grid">
+    <div class="service-card"><div class="sc-icon">📦</div><div class="sc-title">Packing & Moving</div><p class="sc-desc">Professional packing of all your belongings with protective materials, careful loading, and safe transport.</p><ul class="sc-features"><li>Full packing with premium materials</li><li>Fragile item special handling</li><li>GPS-tracked transport</li><li>Insurance coverage included</li></ul></div>
+    <div class="service-card"><div class="sc-icon">🔧</div><div class="sc-title">Home Installation</div><p class="sc-desc">Complete home setup — furniture assembly, appliance installation, TV mounting, curtain fitting, and everything in between.</p><ul class="sc-features"><li>Furniture assembly & placement</li><li>Appliance setup & testing</li><li>TV & electronics mounting</li><li>Curtain & blind installation</li></ul></div>
+    <div class="service-card"><div class="sc-icon">💡</div><div class="sc-title">Electrical & Utilities</div><p class="sc-desc">Licensed technicians handle all electrical connections, smart home setup, and utility transfers.</p><ul class="sc-features"><li>Electrical connections & fixtures</li><li>Smart home device setup</li><li>Internet & router installation</li><li>Utility account transfers</li></ul></div>
+    <div class="service-card"><div class="sc-icon">🛋️</div><div class="sc-title">Interior Arrangement</div><p class="sc-desc">Expert interior placement to make your new space feel instantly like home — organized and beautiful.</p><ul class="sc-features"><li>Room layout planning</li><li>Furniture arrangement advice</li><li>Storage solutions setup</li><li>Decor unpacking & placement</li></ul></div>
+    <div class="service-card"><div class="sc-icon">🏢</div><div class="sc-title">Commercial Relocation</div><p class="sc-desc">Seamless office and business moves with minimal downtime — we work around your schedule.</p><ul class="sc-features"><li>Office furniture & equipment</li><li>Weekend & overnight moves</li><li>IT equipment relocation</li><li>Zero-downtime planning</li></ul></div>
+    <div class="service-card"><div class="sc-icon">🧹</div><div class="sc-title">Post-Move Cleaning</div><p class="sc-desc">Leave your old place spotless and arrive to a clean new home — we handle both ends of your move.</p><ul class="sc-features"><li>Old home deep clean</li><li>New home pre-move clean</li><li>Debris & box disposal</li><li>Same-day service available</li></ul></div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how-it-works">
+  <div class="hiw-bg"></div>
+  <div class="section-header" style="max-width:1200px;margin:0 auto 70px;position:relative;z-index:1">
+    <span class="section-label">Simple Process</span>
+    <h2 class="section-title" style="color:white">Four Steps to Your <em style="color:var(--gold);font-style:italic">Perfect New Home</em></h2>
+    <p class="section-desc">Our streamlined process means less stress for you and a faster, smoother transition into your new space.</p>
+  </div>
+  <div class="steps-container">
+    <div class="step-item"><div class="step-num">📋</div><div class="step-title">Book & Plan</div><p class="step-desc">Contact us, share your requirements, and we create a custom moving plan tailored to your timeline and budget.</p></div>
+    <div class="step-item"><div class="step-num">📦</div><div class="step-title">Pack & Load</div><p class="step-desc">Our trained crew arrives on moving day to pack, protect, and carefully load all your belongings.</p></div>
+    <div class="step-item"><div class="step-num">🚛</div><div class="step-title">Transport</div><p class="step-desc">GPS-tracked vehicles transport your items safely and securely to your new home, right on schedule.</p></div>
+    <div class="step-item"><div class="step-num">🏠</div><div class="step-title">Setup & Done!</div><p class="step-desc">We unpack, install, assemble, and arrange everything until your new home is completely ready to live in.</p></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="about-grid">
+    <div class="about-visual">
+      <div class="about-img-box">
+        <div class="about-house-svg">🏡</div>
+        <div class="about-badge"><span class="ab-num">2400+</span><span class="ab-text">Homes Setup</span></div>
+      </div>
+    </div>
+    <div>
+      <span class="section-label">About NestMove</span>
+      <h2 class="section-title">We Don't Just Move<br>Your Stuff. We Move<br><em style="font-style:italic;color:var(--gold)">Your Life.</em></h2>
+      <p class="section-desc">NestMove was founded with a simple belief: relocating should be exciting, not exhausting. We take care of every single detail so you can focus on starting your new chapter.</p>
+      <ul class="about-checklist">
+        <li><div class="check-icon">✓</div>Licensed, insured professionals trained in careful item handling and home installation techniques.</li>
+        <li><div class="check-icon">✓</div>End-to-end service from first consultation to final setup — one team, zero handoffs, full accountability.</li>
+        <li><div class="check-icon">✓</div>Transparent pricing with no hidden fees. You know exactly what you're paying before we start.</li>
+        <li><div class="check-icon">✓</div>Available 7 days a week with emergency and same-day booking options for urgent relocations.</li>
+      </ul>
+      <a href="#contact" class="btn-primary" style="display:inline-flex;margin-top:8px">Talk to Our Team →</a>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS — loaded from backend -->
+<section id="testimonials">
+  <div class="section-header" style="text-align:center;max-width:600px;margin:0 auto 60px">
+    <span class="section-label">Customer Reviews</span>
+    <h2 class="section-title">Real People.<br>Real Moves.</h2>
+    <p class="section-desc" style="margin:0 auto">Hear what our customers say about their NestMove experience.</p>
+  </div>
+  <div class="testimonials-grid" id="testimonialsGrid">
+    <div class="testi-loading">⏳ Loading reviews...</div>
+  </div>
+  <div style="text-align:center;margin-top:40px">
+    <button class="btn-primary" onclick="openReviewModal()" style="font-size:14px;padding:13px 28px">✍️ Leave a Review</button>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing">
+  <div class="section-header" style="max-width:1200px;margin:0 auto 60px;position:relative;z-index:1">
+    <span class="section-label">Transparent Pricing</span>
+    <h2 class="section-title" style="color:white">Simple, Clear Packages</h2>
+    <p class="section-desc">No hidden fees. No surprises. Choose the plan that fits your move.</p>
+  </div>
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="plan-name">Basic Move</div><div class="plan-price">₹9,999</div><span class="plan-period">Starting price · 1BHK</span>
+      <div class="plan-divider"></div>
+      <ul class="plan-features"><li>Loading & Unloading</li><li>GPS Transport</li><li>Basic Packing</li><li>Furniture Placement</li><li>Up to 50km distance</li></ul>
+      <button class="plan-btn" onclick="openQuoteModal('Basic Move')">Get Quote</button>
+    </div>
+    <div class="price-card featured">
+      <div class="plan-badge">Most Popular</div>
+      <div class="plan-name">Complete Move</div><div class="plan-price">₹24,999</div><span class="plan-period">Starting price · 2-3BHK</span>
+      <div class="plan-divider"></div>
+      <ul class="plan-features"><li>Everything in Basic</li><li>Premium Packing Materials</li><li>Full Home Installation</li><li>Appliance Setup</li><li>TV & Electronics Mounting</li><li>Post-Move Cleaning</li></ul>
+      <button class="plan-btn" onclick="openQuoteModal('Complete Move + Home Installation')">Get Quote</button>
+    </div>
+    <div class="price-card">
+      <div class="plan-name">Premium Setup</div><div class="plan-price">₹49,999</div><span class="plan-period">Starting price · 4BHK+</span>
+      <div class="plan-divider"></div>
+      <ul class="plan-features"><li>Everything in Complete</li><li>Interior Arrangement</li><li>Smart Home Setup</li><li>Dedicated Move Manager</li><li>Old Home Cleaning</li><li>Priority Weekend Slots</li></ul>
+      <button class="plan-btn" onclick="openQuoteModal('Premium Move + Full Setup')">Get Quote</button>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT — connected to backend -->
+<section id="contact">
+  <div class="contact-grid">
+    <div>
+      <span class="section-label">Get In Touch</span>
+      <h2 class="section-title">Ready to Move?<br>Let's Talk.</h2>
+      <p class="section-desc" style="margin-bottom:40px">Fill in the form and our team will reach out within 2 hours with a custom quote for your move.</p>
+      <div class="contact-item"><div class="ci-icon">📞</div><div><span class="ci-label">Phone</span><span class="ci-value">+91 98765 43210</span></div></div>
+      <div class="contact-item"><div class="ci-icon">✉️</div><div><span class="ci-label">Email</span><span class="ci-value">hello@nestmove.in</span></div></div>
+      <div class="contact-item"><div class="ci-icon">📍</div><div><span class="ci-label">Serving</span><span class="ci-value">Bangalore · Mumbai · Hyderabad · Chennai · Pune</span></div></div>
+      <div class="contact-item"><div class="ci-icon">🕐</div><div><span class="ci-label">Working Hours</span><span class="ci-value">Mon–Sun, 7:00 AM – 9:00 PM</span></div></div>
+    </div>
+    <div class="contact-form">
+      <div class="form-title">Get Your Free Quote</div>
+      <div class="form-row">
+        <div class="form-group"><label>First Name *</label><input type="text" id="q_fname" placeholder="Rahul"></div>
+        <div class="form-group"><label>Last Name</label><input type="text" id="q_lname" placeholder="Sharma"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Phone *</label><input type="tel" id="q_phone" placeholder="+91 98765 43210"></div>
+        <div class="form-group"><label>Email *</label><input type="email" id="q_email" placeholder="you@email.com"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Moving From *</label><input type="text" id="q_from" placeholder="Current city / area"></div>
+        <div class="form-group"><label>Moving To *</label><input type="text" id="q_to" placeholder="New city / area"></div>
+      </div>
+      <div class="form-group">
+        <label>Service Needed *</label>
+        <select id="q_service">
+          <option value="">Select a service...</option>
+          <option>Basic Move (Packing + Transport)</option>
+          <option>Complete Move + Home Installation</option>
+          <option>Premium Move + Full Setup</option>
+          <option>Commercial / Office Relocation</option>
+          <option>Home Installation Only</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Additional Info</label><textarea id="q_msg" placeholder="Home size (1BHK, 2BHK...), move date, special items..."></textarea></div>
+      <button class="form-submit" id="quoteSubmitBtn" onclick="submitQuote()">Send My Request →</button>
+    </div>
+  </div>
+</section>
+
+<!-- NEWSLETTER -->
+<section id="newsletter" style="padding:60px 5%">
+  <div class="newsletter-inner">
+    <h3>Stay in the Loop 📬</h3>
+    <p>Get moving tips, packing guides, and exclusive offers delivered to your inbox.</p>
+    <div class="newsletter-form">
+      <input type="email" id="newsletter_email" placeholder="Enter your email address">
+      <button id="subscribeBtn" onclick="subscribe()">Subscribe</button>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-grid">
+    <div>
+      <a href="#hero" class="logo"><svg class="logo-icon" viewBox="0 0 36 36" fill="none"><polygon points="18,3 33,16 29,16 29,32 21,32 21,22 15,22 15,32 7,32 7,16 3,16" fill="none" stroke="#F5A623" stroke-width="2.2" stroke-linejoin="round"/><line x1="8" y1="9" x2="2" y2="9" stroke="#F5A623" stroke-width="2" stroke-linecap="round"/><polyline points="5,6 2,9 5,12" fill="none" stroke="#F5A623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="28" y1="9" x2="34" y2="9" stroke="#F5A623" stroke-width="2" stroke-linecap="round"/><polyline points="31,6 34,9 31,12" fill="none" stroke="#F5A623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="logo-text">Nest<span>Move</span></span></a>
+      <p class="footer-desc">Full-service relocation and home installation. We move your stuff and set up your new home — completely ready to live in.</p>
+    </div>
+    <div class="footer-col"><h4>Services</h4><ul class="footer-links"><li><a href="#services">Packing & Moving</a></li><li><a href="#services">Home Installation</a></li><li><a href="#services">Electrical & Utilities</a></li><li><a href="#services">Interior Arrangement</a></li><li><a href="#services">Commercial Relocation</a></li></ul></div>
+    <div class="footer-col"><h4>Company</h4><ul class="footer-links"><li><a href="#about">About Us</a></li><li><a href="#how-it-works">How It Works</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#testimonials">Reviews</a></li><li><a href="#contact">Careers</a></li></ul></div>
+    <div class="footer-col"><h4>Cities</h4><ul class="footer-links"><li><a href="#">Bangalore</a></li><li><a href="#">Mumbai</a></li><li><a href="#">Hyderabad</a></li><li><a href="#">Chennai</a></li><li><a href="#">Pune</a></li><li><a href="#">Delhi NCR</a></li></ul></div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2024 NestMove. All rights reserved.</span>
+    <div class="social-links">
+      <div class="social-link">f</div>
+      <div class="social-link">📷</div>
+      <div class="social-link">𝕏</div>
+      <div class="social-link">in</div>
+    </div>
+    <span>Privacy · Terms</span>
+  </div>
+</footer>
+
+<!-- REVIEW MODAL -->
+<div id="reviewModal" style="display:none">
+  <div class="modal-backdrop" onclick="if(event.target===this)closeReviewModal()">
+    <div class="modal">
+      <div class="modal-title">✍️ Leave a Review</div>
+      <div class="form-group"><label>Your Name *</label><input type="text" id="r_name" placeholder="Priya Sharma"></div>
+      <div class="form-group"><label>Your Role / Move</label><input type="text" id="r_role" placeholder="Moved Bangalore → Hyderabad"></div>
+      <div class="form-group">
+        <label>Rating *</label>
+        <select id="r_rating"><option value="5">⭐⭐⭐⭐⭐ Excellent</option><option value="4">⭐⭐⭐⭐ Good</option><option value="3">⭐⭐⭐ Average</option></select>
+      </div>
+      <div class="form-group"><label>Your Review *</label><textarea id="r_text" placeholder="Tell us about your NestMove experience..." style="min-height:90px"></textarea></div>
+      <div style="display:flex;gap:12px;margin-top:4px">
+        <button class="form-submit" id="reviewSubmitBtn" onclick="submitReview()" style="flex:1">Submit Review</button>
+        <button onclick="closeReviewModal()" style="flex:0 0 auto;padding:16px 20px;background:var(--cream);border:1.5px solid rgba(10,22,40,.12);border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;color:var(--navy)">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QUOTE MODAL (from pricing) -->
+<div id="quoteModal" style="display:none">
+  <div class="modal-backdrop" onclick="if(event.target===this)closeQuoteModal()">
+    <div class="modal">
+      <div class="modal-title">📦 Quick Quote Request</div>
+      <p style="font-size:14px;color:#667788;margin-bottom:22px">Selected: <strong id="selectedPlan" style="color:var(--navy)"></strong></p>
+      <div class="form-row">
+        <div class="form-group"><label>Name *</label><input type="text" id="qm_name" placeholder="Your name"></div>
+        <div class="form-group"><label>Phone *</label><input type="tel" id="qm_phone" placeholder="+91 98765 00000"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Email *</label><input type="email" id="qm_email" placeholder="you@email.com"></div>
+        <div class="form-group"><label>Move From *</label><input type="text" id="qm_from" placeholder="City"></div>
+      </div>
+      <div class="form-group"><label>Move To *</label><input type="text" id="qm_to" placeholder="City"></div>
+      <div style="display:flex;gap:12px">
+        <button class="form-submit" id="qmSubmitBtn" onclick="submitQuoteModal()" style="flex:1">Request Quote →</button>
+        <button onclick="closeQuoteModal()" style="flex:0 0 auto;padding:16px 20px;background:var(--cream);border:1.5px solid rgba(10,22,40,.12);border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;color:var(--navy)">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────
+// CONFIG — change this to your actual backend URL
+// ─────────────────────────────────────────────────
+const API_BASE = 'http://localhost:3000/api';
+// In demo mode (no backend), we use in-memory simulation
+let DEMO_MODE = false; // toggled automatically
+
+// ─────────────────────────────────────────────────
+// DEMO DATA (used when backend is offline)
+// ─────────────────────────────────────────────────
+const DEMO_TESTIMONIALS = [
+  { id:1, name:'Priya Sharma',   role:'Moved Chennai → Bangalore', rating:5, text:'NestMove made our entire relocation stress-free. They packed everything, moved it, and had our new home completely set up by evening. Truly incredible service.' },
+  { id:2, name:'Rahul Mehta',    role:'New Home in Hyderabad',      rating:5, text:'The home installation team was phenomenal. They assembled all my furniture, mounted TVs, set up the kitchen appliances, and even helped arrange everything perfectly. Worth every rupee!' },
+  { id:3, name:'Aisha Krishnan', role:'Office Relocation, Pune',    rating:5, text:'We used NestMove for our office relocation. They worked over the weekend so we had zero business downtime. Professional, fast, and careful with all our equipment. Highly recommended!' },
+];
+const DEMO_QUOTES = [];
+const DEMO_SUBSCRIBERS = [];
+const DEMO_REVIEWS = [];
+
+// ─────────────────────────────────────────────────
+// TOAST SYSTEM
+// ─────────────────────────────────────────────────
+function toast(msg, type='info', duration=4000) {
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => {
+    el.classList.add('fadeOut');
+    setTimeout(() => el.remove(), 300);
+  }, duration);
+}
+
+// ─────────────────────────────────────────────────
+// API HELPER
+// ─────────────────────────────────────────────────
+async function api(method, endpoint, body=null) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API_BASE}${endpoint}`, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Server error');
+  return data;
+}
+
+// ─────────────────────────────────────────────────
+// CHECK BACKEND STATUS
+// ─────────────────────────────────────────────────
+async function checkBackendStatus() {
+  try {
+    await fetch(`${API_BASE}/testimonials`, { signal: AbortSignal.timeout(2500) });
+    DEMO_MODE = false;
+    document.getElementById('statusDot').classList.remove('offline');
+    document.getElementById('statusText').textContent = 'Live';
+  } catch {
+    DEMO_MODE = true;
+    document.getElementById('statusDot').classList.add('offline');
+    document.getElementById('statusText').textContent = 'Demo';
+    toast('Running in demo mode — start server.js to enable full backend', 'info', 6000);
+  }
+}
+
+// ─────────────────────────────────────────────────
+// TESTIMONIALS — load from backend or demo
+// ─────────────────────────────────────────────────
+const AVATAR_COLORS = ['#FFF3CD','#D1ECF1','#D4EDDA','#F8D7DA','#E2D9F3'];
+const AVATAR_EMOJI  = ['👩','👨','👩‍💼','👨‍💼','🧑'];
+
+function renderTestimonials(list) {
+  const grid = document.getElementById('testimonialsGrid');
+  if (!list.length) {
+    grid.innerHTML = '<div class="testi-loading">No reviews yet. Be the first!</div>';
+    return;
+  }
+  grid.innerHTML = list.map((t, i) => `
+    <div class="testi-card">
+      <div class="testi-stars">${'★'.repeat(t.rating || 5)}</div>
+      <div class="testi-quote">"</div>
+      <p class="testi-text">${t.text}</p>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:${AVATAR_COLORS[i%5]}">${AVATAR_EMOJI[i%5]}</div>
+        <div>
+          <span class="testi-name">${t.name}</span>
+          <span class="testi-role">${t.role || ''}</span>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function loadTestimonials() {
+  if (DEMO_MODE) { renderTestimonials(DEMO_TESTIMONIALS); return; }
+  try {
+    const data = await api('GET', '/testimonials');
+    renderTestimonials(data.testimonials.length ? data.testimonials : DEMO_TESTIMONIALS);
+  } catch {
+    renderTestimonials(DEMO_TESTIMONIALS);
+  }
+}
+
+// ─────────────────────────────────────────────────
+// QUOTE FORM SUBMISSION
+// ─────────────────────────────────────────────────
+async function submitQuote() {
+  const btn = document.getElementById('quoteSubmitBtn');
+  const payload = {
+    first_name: document.getElementById('q_fname').value.trim(),
+    last_name:  document.getElementById('q_lname').value.trim(),
+    phone:      document.getElementById('q_phone').value.trim(),
+    email:      document.getElementById('q_email').value.trim(),
+    from_city:  document.getElementById('q_from').value.trim(),
+    to_city:    document.getElementById('q_to').value.trim(),
+    service:    document.getElementById('q_service').value,
+    message:    document.getElementById('q_msg').value.trim(),
+  };
+  if (!payload.first_name || !payload.phone || !payload.email || !payload.from_city || !payload.to_city || !payload.service) {
+    toast('Please fill in all required fields', 'error'); return;
+  }
+  btn.classList.add('btn-loading');
+  btn.disabled = true;
+  try {
+    if (DEMO_MODE) {
+      await new Promise(r => setTimeout(r, 1200));
+      DEMO_QUOTES.push({ ...payload, id: Date.now(), status:'new', created_at: new Date().toISOString() });
+      toast(`🎉 Quote request submitted! Our team will contact you at ${payload.phone} within 2 hours.`, 'success', 6000);
+      ['q_fname','q_lname','q_phone','q_email','q_from','q_to','q_msg'].forEach(id => document.getElementById(id).value='');
+      document.getElementById('q_service').selectedIndex = 0;
+    } else {
+      const data = await api('POST', '/quotes', payload);
+      toast(data.message, 'success', 6000);
+      ['q_fname','q_lname','q_phone','q_email','q_from','q_to','q_msg'].forEach(id => document.getElementById(id).value='');
+      document.getElementById('q_service').selectedIndex = 0;
+    }
+  } catch(e) { toast(e.message || 'Failed to submit. Please try again.', 'error'); }
+  finally { btn.classList.remove('btn-loading'); btn.disabled = false; }
+}
+
+// ─────────────────────────────────────────────────
+// REVIEW MODAL
+// ─────────────────────────────────────────────────
+function openReviewModal() { document.getElementById('reviewModal').style.display='block'; }
+function closeReviewModal() { document.getElementById('reviewModal').style.display='none'; }
+
+async function submitReview() {
+  const btn = document.getElementById('reviewSubmitBtn');
+  const payload = {
+    name:   document.getElementById('r_name').value.trim(),
+    role:   document.getElementById('r_role').value.trim(),
+    rating: Number(document.getElementById('r_rating').value),
+    text:   document.getElementById('r_text').value.trim(),
+  };
+  if (!payload.name || !payload.text) { toast('Name and review are required', 'error'); return; }
+  btn.classList.add('btn-loading'); btn.disabled = true;
+  try {
+    if (DEMO_MODE) {
+      await new Promise(r => setTimeout(r, 900));
+      DEMO_REVIEWS.push(payload);
+      toast('Review submitted! It will appear after approval. Thank you!', 'success', 5000);
+    } else {
+      const data = await api('POST', '/testimonials', payload);
+      toast(data.message, 'success', 5000);
+    }
+    closeReviewModal();
+    ['r_name','r_role','r_text'].forEach(id => document.getElementById(id).value='');
+  } catch(e) { toast(e.message || 'Failed to submit review', 'error'); }
+  finally { btn.classList.remove('btn-loading'); btn.disabled = false; }
+}
+
+// ─────────────────────────────────────────────────
+// QUOTE MODAL (from pricing section)
+// ─────────────────────────────────────────────────
+function openQuoteModal(plan) {
+  document.getElementById('selectedPlan').textContent = plan;
+  document.getElementById('quoteModal').style.display = 'block';
+}
+function closeQuoteModal() { document.getElementById('quoteModal').style.display = 'none'; }
+
+async function submitQuoteModal() {
+  const btn = document.getElementById('qmSubmitBtn');
+  const name  = document.getElementById('qm_name').value.trim();
+  const phone = document.getElementById('qm_phone').value.trim();
+  const email = document.getElementById('qm_email').value.trim();
+  const from  = document.getElementById('qm_from').value.trim();
+  const to    = document.getElementById('qm_to').value.trim();
+  const plan  = document.getElementById('selectedPlan').textContent;
+  if (!name || !phone || !email || !from || !to) { toast('Please fill all fields', 'error'); return; }
+  btn.classList.add('btn-loading'); btn.disabled = true;
+  const [fname, ...rest] = name.split(' ');
+  const payload = { first_name: fname, last_name: rest.join(' ')||'', phone, email, from_city: from, to_city: to, service: plan, message: '' };
+  try {
+    if (DEMO_MODE) {
+      await new Promise(r => setTimeout(r, 1000));
+      DEMO_QUOTES.push({ ...payload, id: Date.now(), status:'new' });
+      toast(`✅ Quote for "${plan}" submitted! We'll call you at ${phone} shortly.`, 'success', 6000);
+    } else {
+      const data = await api('POST', '/quotes', payload);
+      toast(data.message, 'success', 6000);
+    }
+    closeQuoteModal();
+    ['qm_name','qm_phone','qm_email','qm_from','qm_to'].forEach(id => document.getElementById(id).value='');
+  } catch(e) { toast(e.message || 'Failed to submit', 'error'); }
+  finally { btn.classList.remove('btn-loading'); btn.disabled = false; }
+}
+
+// ─────────────────────────────────────────────────
+// NEWSLETTER
+// ─────────────────────────────────────────────────
+async function subscribe() {
+  const btn = document.getElementById('subscribeBtn');
+  const email = document.getElementById('newsletter_email').value.trim();
+  if (!email || !/\S+@\S+\.\S+/.test(email)) { toast('Please enter a valid email address', 'error'); return; }
+  btn.classList.add('btn-loading'); btn.disabled = true;
+  try {
+    if (DEMO_MODE) {
+      await new Promise(r => setTimeout(r, 800));
+      if (DEMO_SUBSCRIBERS.includes(email)) { toast('You are already subscribed!', 'info'); return; }
+      DEMO_SUBSCRIBERS.push(email);
+      toast('🎉 Subscribed successfully! Welcome to NestMove updates.', 'success');
+      document.getElementById('newsletter_email').value = '';
+    } else {
+      const data = await api('POST', '/subscribe', { email });
+      toast(data.message, 'success');
+      document.getElementById('newsletter_email').value = '';
+    }
+  } catch(e) { toast(e.message || 'Failed to subscribe', 'error'); }
+  finally { btn.classList.remove('btn-loading'); btn.disabled = false; }
+}
+
+// ─────────────────────────────────────────────────
+// SMOOTH SCROLL INIT
+// ─────────────────────────────────────────────────
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    const el = document.querySelector(a.getAttribute('href'));
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  });
+});
+
+// ─────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────
+(async () => {
+  await checkBackendStatus();
+  await loadTestimonials();
+})();
+</script>
+</body>
+</html>
